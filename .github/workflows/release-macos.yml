@@ -16,10 +16,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
 
@@ -29,9 +29,9 @@ jobs:
           version: 10
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Build React frontend
         working-directory: frontend
@@ -40,10 +40,14 @@ jobs:
           pnpm build
 
       - name: Build macOS universal binary
+        env:
+          CGO_ENABLED: "1"
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+          CGO_LDFLAGS: "-framework UniformTypeIdentifiers"
         run: |
           mkdir -p dist-macos
-          CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -tags desktop,production -o dist-macos/verno-arm64 .
-          CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 go build -tags desktop,production -o dist-macos/verno-amd64 .
+          GOOS=darwin GOARCH=arm64 go build -tags desktop,production -o dist-macos/verno-arm64 .
+          GOOS=darwin GOARCH=amd64 go build -tags desktop,production -o dist-macos/verno-amd64 .
           lipo -create -output dist-macos/verno-universal dist-macos/verno-arm64 dist-macos/verno-amd64
 
       - name: Create .app bundle and archive
