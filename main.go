@@ -5,6 +5,7 @@ import (
 	"embed"
 	"log"
 	"os"
+	stdruntime "runtime"
 	"slices"
 
 	"github.com/energye/systray"
@@ -20,10 +21,17 @@ import (
 var assets embed.FS
 
 //go:embed assets/icon.ico
-var trayIcon []byte
+var trayIconICO []byte
+
+//go:embed assets/icon.png
+var trayIconPNG []byte
 
 func main() {
 	application := app.New()
+	trayIcon := trayIconPNG
+	if stdruntime.GOOS == "windows" {
+		trayIcon = trayIconICO
+	}
 	app.StartTray(application, trayIcon)
 	startMinimized := slices.Contains(os.Args[1:], "--minimized")
 	if startMinimized {

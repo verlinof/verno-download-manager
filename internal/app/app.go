@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"log"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"sync/atomic"
 	"time"
 
@@ -249,25 +246,9 @@ func (a *App) SelectSaveDir() (string, error) {
 	})
 }
 
-// OpenFolder opens Windows Explorer highlighting the downloaded file, or falls back to its directory.
+// OpenFolder opens the OS file manager highlighting the downloaded file, or falls back to its directory.
 func (a *App) OpenFolder(filePath string) error {
-	if filePath == "" {
-		dir := a.GetConfig().DefaultSaveDir
-		return exec.Command("explorer.exe", dir).Start()
-	}
-
-	if info, err := os.Stat(filePath); err == nil {
-		if info.IsDir() {
-			return exec.Command("explorer.exe", filePath).Start()
-		}
-		return exec.Command("explorer.exe", "/select,", filePath).Start()
-	}
-
-	dir := filepath.Dir(filePath)
-	if _, err := os.Stat(dir); err == nil {
-		return exec.Command("explorer.exe", dir).Start()
-	}
-	return exec.Command("explorer.exe", a.GetConfig().DefaultSaveDir).Start()
+	return openInFileManager(filePath, a.GetConfig().DefaultSaveDir)
 }
 
 // UseBrowser registers a temporary bridge bypass and opens the URL in the default browser.

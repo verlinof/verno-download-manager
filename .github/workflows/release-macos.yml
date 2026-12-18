@@ -1,0 +1,121 @@
+name: Release macOS Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the macOS build to (leave empty for latest release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build React frontend
+        working-directory: frontend
+        run: |
+          pnpm install
+          pnpm build
+
+      - name: Build macOS universal binary
+        run: |
+          mkdir -p dist-macos
+          CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -tags desktop,production -o dist-macos/verno-arm64 .
+          CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 go build -tags desktop,production -o dist-macos/verno-amd64 .
+          lipo -create -output dist-macos/verno-universal dist-macos/verno-arm64 dist-macos/verno-amd64
+
+      - name: Create .app bundle and archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            TAG="${{ github.event.release.tag_name }}"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$(gh release view --json tagName -q .tagName)"
+          fi
+
+          if [ -z "$TAG" ]; then
+            echo "No release tag found. Create a GitHub Release first or specify a tag."
+            exit 1
+          fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
+          APP_DIR="dist-macos/Verno Download Manager.app"
+          mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+          cp dist-macos/verno-universal "$APP_DIR/Contents/MacOS/verno-download-manager"
+          chmod +x "$APP_DIR/Contents/MacOS/verno-download-manager"
+
+          # Generate .icns icon from assets/icon.png using macOS sips + iconutil
+          ICONSET="dist-macos/AppIcon.iconset"
+          mkdir -p "$ICONSET"
+          for sz in 16 32 128 256; do
+            sips -z $sz $sz assets/icon.png --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
+            sips -z $((sz*2)) $((sz*2)) assets/icon.png --out "$ICONSET/icon_${sz}x${sz}@2x.png" >/dev/null
+          done
+          iconutil -c icns "$ICONSET" -o "$APP_DIR/Contents/Resources/AppIcon.icns"
+
+          cat > "$APP_DIR/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key>
+            <string>verno-download-manager</string>
+            <key>CFBundleIconFile</key>
+            <string>AppIcon</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.verno.downloadmanager</string>
+            <key>CFBundleName</key>
+            <string>Verno Download Manager</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleShortVersionString</key>
+            <string>${TAG#v}</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>11.0</string>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+          PKG_DIR="dist-macos/package"
+          mkdir -p "$PKG_DIR"
+          cp -R "$APP_DIR" "$PKG_DIR/"
+          cp -R extension "$PKG_DIR/"
+          cp README.md "$PKG_DIR/"
+
+          ZIP_NAME="verno-download-manager-${TAG}-macos-universal.zip"
+          (cd "$PKG_DIR" && zip -r "../$ZIP_NAME" .)
+          echo "ARCHIVE_PATH=dist-macos/$ZIP_NAME" >> "$GITHUB_ENV"
+
+      - name: Upload macOS build to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$RELEASE_TAG" "$ARCHIVE_PATH" --clobber
