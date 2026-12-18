@@ -107,15 +107,22 @@ jobs:
           PKG_DIR="dist-macos/package"
           mkdir -p "$PKG_DIR"
           cp -R "$APP_DIR" "$PKG_DIR/"
+          codesign --force --deep --sign - "$PKG_DIR/Verno Download Manager.app"
           cp -R extension "$PKG_DIR/"
           cp README.md "$PKG_DIR/"
 
           ZIP_NAME="verno-download-manager-${TAG}-macos-universal.zip"
           (cd "$PKG_DIR" && zip -r "../$ZIP_NAME" .)
-          echo "ARCHIVE_PATH=dist-macos/$ZIP_NAME" >> "$GITHUB_ENV"
+
+          ln -s /Applications "$PKG_DIR/Applications"
+          DMG_NAME="verno-download-manager-${TAG}-macos-universal.dmg"
+          hdiutil create -volname "Verno Download Manager" -srcfolder "$PKG_DIR" -ov -format UDZO "dist-macos/$DMG_NAME"
+
+          echo "ZIP_PATH=dist-macos/$ZIP_NAME" >> "$GITHUB_ENV"
+          echo "DMG_PATH=dist-macos/$DMG_NAME" >> "$GITHUB_ENV"
 
       - name: Upload macOS build to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "$RELEASE_TAG" "$ARCHIVE_PATH" --clobber
+          gh release upload "$RELEASE_TAG" "$ZIP_PATH" "$DMG_PATH" --clobber
