@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Verno Download Manager Integration",
+  "version": "1.0.0",
+  "description": "Send downloads and media links directly to Verno Download Manager.",
+  "permissions": [
+    "contextMenus",
+    "downloads",
+    "cookies",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:19876/*",
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Verno Download Manager"
+  }
+}

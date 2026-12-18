@@ -1,0 +1,7 @@
+*.exe
+*.exe~
+*.dll
+*.test
+node_modules/
+.superpowers/
+state.json

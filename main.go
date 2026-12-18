@@ -1,0 +1,62 @@
+package main
+
+import (
+	"context"
+	"embed"
+	"log"
+	"os"
+	"slices"
+
+	"github.com/energye/systray"
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"verno-download-manager/internal/app"
+)
+
+//go:embed all:frontend
+var assets embed.FS
+
+func main() {
+	application := app.New()
+	app.StartTray(application)
+	startMinimized := slices.Contains(os.Args[1:], "--minimized")
+
+	err := wails.Run(&options.App{
+		Title:            "Verno Download Manager",
+		Width:            980,
+		Height:           640,
+		MinWidth:         780,
+		MinHeight:        500,
+		StartHidden:      startMinimized,
+		AssetServer:      &assetserver.Options{Assets: assets},
+		BackgroundColour: &options.RGBA{R: 17, G: 18, B: 20, A: 255},
+		OnStartup:        application.Startup,
+		OnShutdown: func(ctx context.Context) {
+			application.Shutdown(ctx)
+			systray.Quit()
+		},
+		OnBeforeClose: func(ctx context.Context) bool {
+			if !application.IsQuitting() && application.GetConfig().MinimizeToTray {
+				runtime.WindowHide(ctx)
+				return true
+			}
+			return false
+		},
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "verno-download-manager-lock",
+			OnSecondInstanceLaunch: func(data options.SecondInstanceData) {
+				application.ShowWindow()
+			},
+		},
+		Bind: []interface{}{
+			application,
+		},
+	})
+	if err != nil {
+		systray.Quit()
+		log.Fatal(err)
+	}
+}
