@@ -20,11 +20,13 @@ import (
 
 // App is the main Wails application controller bridging UI, downloader, store, and HTTP bridge.
 type App struct {
-	ctx      context.Context
-	store    *store.JSONStore
-	manager  *downloader.Manager
-	bridge   *bridge.Server
-	quitting atomic.Bool
+	ctx          context.Context
+	store        *store.JSONStore
+	manager      *downloader.Manager
+	bridge       *bridge.Server
+	quitting     atomic.Bool
+	windowHidden atomic.Bool
+	compactMode  atomic.Bool
 }
 
 // New creates a new App instance.
@@ -89,6 +91,11 @@ func (a *App) IsQuitting() bool {
 	return a.quitting.Load()
 }
 
+// MarkHidden records whether the main window is currently hidden in the system tray.
+func (a *App) MarkHidden(hidden bool) {
+	a.windowHidden.Store(hidden)
+}
+
 // HandleIncoming processes an incoming download request from the bridge or UI.
 func (a *App) HandleIncoming(req model.IncomingDownload) (model.DownloadItem, error) {
 	if req.FromBrowser {
@@ -102,13 +109,22 @@ func (a *App) HandleIncoming(req model.IncomingDownload) (model.DownloadItem, er
 		}
 		probeRes, _ := downloader.Probe(probeCtx, req.URL, headers)
 
+		useCompact := a.ctx != nil && (a.windowHidden.Load() || runtime.WindowIsMinimised(a.ctx))
+		if useCompact {
+			a.compactMode.Store(true)
+			runtime.WindowSetMinSize(a.ctx, 500, 390)
+			runtime.WindowSetSize(a.ctx, 540, 410)
+			runtime.WindowCenter(a.ctx)
+		}
+
 		if a.ctx != nil {
 			runtime.EventsEmit(a.ctx, "bridge:new-download", map[string]any{
 				"request": req,
 				"probe":   probeRes,
+				"compact": useCompact,
 			})
 		}
-		a.ShowWindow()
+		a.bringToFront()
 		return model.DownloadItem{
 			URL:      req.URL,
 			Filename: req.Filename,
@@ -270,6 +286,39 @@ func (a *App) ShowWindow() {
 	if a.ctx == nil {
 		return
 	}
+	if a.compactMode.Swap(false) {
+		runtime.WindowSetMinSize(a.ctx, 780, 500)
+		runtime.WindowSetSize(a.ctx, 980, 640)
+		runtime.WindowCenter(a.ctx)
+		runtime.EventsEmit(a.ctx, "ui:exit-compact", nil)
+	}
+	a.bringToFront()
+}
+
+// FinishCompactDialog closes the compact download prompt and restores normal window sizing.
+func (a *App) FinishCompactDialog(showMain bool) {
+	if a.ctx == nil {
+		return
+	}
+	if !a.compactMode.Swap(false) {
+		return
+	}
+	if !showMain {
+		runtime.WindowHide(a.ctx)
+		a.windowHidden.Store(true)
+	}
+	runtime.WindowSetMinSize(a.ctx, 780, 500)
+	runtime.WindowSetSize(a.ctx, 980, 640)
+	if showMain {
+		runtime.WindowCenter(a.ctx)
+	}
+}
+
+func (a *App) bringToFront() {
+	if a.ctx == nil {
+		return
+	}
+	a.windowHidden.Store(false)
 	runtime.WindowUnminimise(a.ctx)
 	runtime.WindowShow(a.ctx)
 	runtime.WindowSetAlwaysOnTop(a.ctx, true)

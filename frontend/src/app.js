@@ -9,6 +9,7 @@
     config: null,
     newDialog: {
       fromBrowser: false,
+      compact: false,
       referer: "",
       cookie: "",
       userAgent: "",
@@ -30,6 +31,8 @@
   const countCompletedEl = document.getElementById("count-completed");
 
   const modalNewDl = document.getElementById("modal-new-download");
+  const modalNewDlCard = document.getElementById("modal-new-download-card");
+  const newDlHeader = document.getElementById("new-dl-header");
   const formNewDl = document.getElementById("form-new-download");
   const ndUrl = document.getElementById("nd-url");
   const ndFilename = document.getElementById("nd-filename");
@@ -325,16 +328,33 @@
     }
   }
 
+  function setCompactDialogClasses(isCompact) {
+    if (isCompact) {
+      modalNewDl.className = "fixed inset-0 z-50 bg-[#18191C] flex";
+      modalNewDlCard.className = "w-full h-full bg-[#18191C] flex flex-col overflow-y-auto";
+      newDlHeader.classList.add("hidden");
+      formNewDl.className = "p-4 space-y-3 flex-1 flex flex-col justify-between";
+    } else {
+      modalNewDl.className = "fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4";
+      modalNewDlCard.className = "w-full max-w-lg rounded-md bg-[#18191C] border border-[#2E3239] overflow-hidden shadow-2xl";
+      newDlHeader.classList.remove("hidden");
+      formNewDl.className = "p-4 space-y-3";
+    }
+  }
+
   async function openNewDownloadDialog(opts = {}) {
     const cfg = state.config || (await loadConfig()) || {};
     const req = opts.request || {};
     const probe = opts.probe || null;
 
     state.newDialog.fromBrowser = Boolean(req.fromBrowser);
+    state.newDialog.compact = Boolean(opts.compact);
     state.newDialog.referer = req.referer || "";
     state.newDialog.cookie = req.cookie || "";
     state.newDialog.userAgent = req.userAgent || "";
     state.newDialog.probeSeq++;
+
+    setCompactDialogClasses(state.newDialog.compact);
 
     ndUrl.value = req.url || "";
     ndFilename.value = req.filename || (probe && probe.filename) || "";
@@ -362,8 +382,14 @@
     setTimeout(() => (ndUrl.value ? ndFilename.focus() : ndUrl.focus()), 20);
   }
 
-  function closeNewDownloadDialog() {
+  async function closeNewDownloadDialog(showMain = false) {
+    const wasCompact = state.newDialog.compact;
+    state.newDialog.compact = false;
+    setCompactDialogClasses(false);
     modalNewDl.classList.add("hidden");
+    if (wasCompact && api() && api().FinishCompactDialog) {
+      await api().FinishCompactDialog(Boolean(showMain));
+    }
   }
 
   async function submitNewDownload(autoStart) {
@@ -558,6 +584,10 @@
     rt().EventsOn("download:updated", (payload) => upsertItem(payload));
     rt().EventsOn("bridge:new-download", (payload) => {
       openNewDownloadDialog(payload || {});
+    });
+    rt().EventsOn("ui:exit-compact", () => {
+      state.newDialog.compact = false;
+      setCompactDialogClasses(false);
     });
   }
 

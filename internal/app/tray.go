@@ -11,6 +11,16 @@ func StartTray(a *App, iconBytes []byte) {
 		systray.SetTitle("Verno")
 		systray.SetTooltip("Verno Download Manager")
 
+		systray.SetOnClick(func(menu systray.IMenu) {
+			a.ShowWindow()
+		})
+		systray.SetOnDClick(func(menu systray.IMenu) {
+			a.ShowWindow()
+		})
+		systray.SetOnRClick(func(menu systray.IMenu) {
+			_ = menu.ShowMenu()
+		})
+
 		mShow := systray.AddMenuItem("Show Verno", "Show Verno Download Manager")
 		mPauseAll := systray.AddMenuItem("Pause All", "Pause all active downloads")
 		systray.AddSeparator()

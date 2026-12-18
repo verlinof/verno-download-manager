@@ -26,6 +26,9 @@ func main() {
 	application := app.New()
 	app.StartTray(application, trayIcon)
 	startMinimized := slices.Contains(os.Args[1:], "--minimized")
+	if startMinimized {
+		application.MarkHidden(true)
+	}
 
 	err := wails.Run(&options.App{
 		Title:            "Verno Download Manager",
@@ -43,6 +46,7 @@ func main() {
 		},
 		OnBeforeClose: func(ctx context.Context) bool {
 			if !application.IsQuitting() && application.GetConfig().MinimizeToTray {
+				application.MarkHidden(true)
 				runtime.WindowHide(ctx)
 				return true
 			}
