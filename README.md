@@ -1,6 +1,14 @@
 # Verno Download Manager
 
-A lightweight Windows desktop download manager built with **Go + Wails v2**, featuring multi-connection segmented downloads, pause/resume persistence, system tray integration, and a Chrome/Edge/Brave extension (_"Download with Verno"_ + auto-intercept).
+A lightweight Windows desktop download manager built with **Go + Wails v2**, featuring multi-connection segmented downloads, pause/resume persistence, system tray integration, Windows startup support, and a Chrome/Edge/Brave extension (*"Download with Verno"* + auto-intercept).
+
+## Features
+
+- **Multi-connection downloads:** Splits range-capable files into parallel chunks (configurable up to 16 connections) with automatic fallback to single-stream for servers without `Range` support.
+- **Pause, resume & queue persistence:** Saves chunk byte offsets atomically to `%APPDATA%\VernoDownloadManager\state.json`.
+- **IDM-style confirmation dialog:** Intercepts matching browser downloads or context-menu links, probes file size and resume support, lets you choose the save folder, or lets you click **Use Browser** to bypass back to the browser.
+- **System tray & Windows startup:** Minimizes to the system tray on close and optionally starts minimized on Windows boot.
+- **Local-only browser bridge:** Binds strictly to `127.0.0.1:19876` and restricts CORS to browser extension origins (`chrome-extension://`, `moz-extension://`), blocking arbitrary web pages. No Docker or separate API process is required.
 
 ---
 
@@ -11,15 +19,14 @@ A lightweight Windows desktop download manager built with **Go + Wails v2**, fea
   - A Chromium-based browser (Chrome, Edge, Brave, etc.) for browser integration.
 - **Building from source:**
   - **Go 1.24+**
-  - _(Optional)_ **pnpm / Node.js** only if you modify Tailwind classes in `frontend/` and want to regenerate `frontend/src/tailwind.css`.
+  - *(Optional)* **pnpm / Node.js** only if you modify Tailwind classes in `frontend/` and want to regenerate `frontend/src/tailwind.css`.
 
 ---
 
 ## Setup & Running
 
 ### 1. Run the Desktop App
-
-Launch `verno-download-manager.exe` directly, or run from source:
+Launch `verno-download-manager.exe` directly (or pass `--minimized` to start in the system tray), or run from source:
 
 ```powershell
 go run -tags desktop,dev .
@@ -29,7 +36,6 @@ go run -tags desktop,dev .
 - Right-click the tray icon and choose **Quit** to exit completely.
 
 ### 2. Install the Browser Extension (Chrome / Edge / Brave)
-
 1. Open `chrome://extensions`, `edge://extensions`, or `brave://extensions`.
 2. Enable **Developer mode**.
 3. Click **Load unpacked** and select the `extension/` directory.
@@ -39,12 +45,12 @@ go run -tags desktop,dev .
 
 ## Usage
 
-- **Manual download:** Click **New Download** in Verno and paste a URL.
+- **Manual download:** Click **Add download** in Verno and paste a URL.
 - **Context menu:** Right-click any link, video, audio, or image in the browser → **Download with Verno**.
-- **Auto-intercept (IDM-style):** When enabled in the extension popup, matching downloads automatically open the **New Download** dialog in Verno:
-  - **Start Download:** Begin multi-thread downloading immediately.
-  - **Download Later:** Add to the queue in `paused` state.
-  - **Use Browser:** Cancel in Verno and let the browser download the URL normally.
+- **Auto-intercept (IDM-style):** When enabled in the extension popup, matching downloads automatically open the **New download** dialog in Verno:
+  - **Start download:** Begin multi-thread downloading immediately.
+  - **Download later:** Add to the queue in `paused` state.
+  - **Use browser:** Cancel in Verno and let the browser download the URL normally.
 
 ---
 
@@ -74,14 +80,16 @@ go test ./...
 
 ```text
 verno-download-manager/
-├── main.go                 # Wails entry point & embedded frontend assets
-├── extension/              # Chrome/Edge/Brave Manifest V3 extension
-├── frontend/               # Embedded Tailwind CSS + Vanilla JS UI
+├── main.go                     # Wails entry point, embedded assets & tray icon
+├── rsrc_windows_amd64.syso     # Windows resource file (embeds app/titlebar icon)
+├── assets/                     # Source PNG and multi-size ICO app icons
+├── extension/                  # Chrome/Edge/Brave Manifest V3 extension + icons
+├── frontend/                   # Embedded Tailwind CSS + Vanilla JS UI
 └── internal/
-    ├── app/                # Wails controller, tray icon, Windows foreground helper
-    ├── bridge/             # Local HTTP bridge (127.0.0.1:19876)
-    ├── downloader/         # Probe, multi-chunk engine, and queue manager
-    ├── model/              # Shared data models
-    ├── store/              # Atomic JSON persistence (%APPDATA%\VernoDownloadManager\state.json)
-    └── sys/                # Windows filename sanitization & collision handling
+    ├── app/                    # Wails controller, tray menu, Windows startup & focus helpers
+    ├── bridge/                 # Local HTTP bridge (127.0.0.1:19876, extension-only CORS)
+    ├── downloader/             # Probe, multi-chunk engine, and queue manager
+    ├── model/                  # Shared data models
+    ├── store/                  # Atomic JSON persistence (%APPDATA%\VernoDownloadManager\state.json)
+    └── sys/                    # Windows filename sanitization & collision handling
 ```

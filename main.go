@@ -19,9 +19,12 @@ import (
 //go:embed all:frontend
 var assets embed.FS
 
+//go:embed assets/icon.ico
+var trayIcon []byte
+
 func main() {
 	application := app.New()
-	app.StartTray(application)
+	app.StartTray(application, trayIcon)
 	startMinimized := slices.Contains(os.Args[1:], "--minimized")
 
 	err := wails.Run(&options.App{
