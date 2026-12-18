@@ -1,14 +1,18 @@
-# Verno Download Manager
+<div align="center">
+  <img src="assets/icon.png" alt="Verno Download Manager" width="96" />
+  <h1>Verno Download Manager</h1>
+  <p>A lightweight Windows desktop download manager built with <strong>Go + Wails v2</strong>, featuring multi-connection downloads, pause/resume persistence, system tray integration, and browser support for Chrome, Edge, and Brave.</p>
+</div>
 
-A lightweight Windows desktop download manager built with **Go + Wails v2**, featuring multi-connection segmented downloads, pause/resume persistence, system tray integration, Windows startup support, and a Chrome/Edge/Brave extension (*"Download with Verno"* + auto-intercept).
+---
 
 ## Features
 
 - **Multi-connection downloads:** Splits range-capable files into parallel chunks (configurable up to 16 connections) with automatic fallback to single-stream for servers without `Range` support.
 - **Pause, resume & queue persistence:** Saves chunk byte offsets atomically to `%APPDATA%\VernoDownloadManager\state.json`.
-- **IDM-style confirmation dialog:** Intercepts matching browser downloads or context-menu links, probes file size and resume support, lets you choose the save folder, or lets you click **Use Browser** to bypass back to the browser.
+- **IDM-style confirmation dialog:** Intercepts matching browser downloads or context-menu links, probes file size and resume support, lets you choose the save folder, or lets you click **Use browser** to fall back to the browser.
 - **System tray & Windows startup:** Minimizes to the system tray on close and optionally starts minimized on Windows boot.
-- **Local-only browser bridge:** Binds strictly to `127.0.0.1:19876` and restricts CORS to browser extension origins (`chrome-extension://`, `moz-extension://`), blocking arbitrary web pages. No Docker or separate API process is required.
+- **Private browser integration:** Communicates directly with the browser extension on your machine—no Docker, external database, or separate server setup required.
 
 ---
 
@@ -87,7 +91,7 @@ verno-download-manager/
 ├── frontend/                   # Embedded Tailwind CSS + Vanilla JS UI
 └── internal/
     ├── app/                    # Wails controller, tray menu, Windows startup & focus helpers
-    ├── bridge/                 # Local HTTP bridge (127.0.0.1:19876, extension-only CORS)
+    ├── bridge/                 # Browser-extension integration handler
     ├── downloader/             # Probe, multi-chunk engine, and queue manager
     ├── model/                  # Shared data models
     ├── store/                  # Atomic JSON persistence (%APPDATA%\VernoDownloadManager\state.json)
