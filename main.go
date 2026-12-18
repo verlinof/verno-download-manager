@@ -16,7 +16,7 @@ import (
 	"verno-download-manager/internal/app"
 )
 
-//go:embed all:frontend
+//go:embed all:frontend/dist
 var assets embed.FS
 
 //go:embed assets/icon.ico

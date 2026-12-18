@@ -23,7 +23,7 @@
   - A Chromium-based browser (Chrome, Edge, Brave, etc.) for browser integration.
 - **Building from source:**
   - **Go 1.24+**
-  - *(Optional)* **pnpm / Node.js** only if you modify Tailwind classes in `frontend/` and want to regenerate `frontend/src/tailwind.css`.
+  - **Node.js + pnpm** (for building the React + Tailwind frontend in `frontend/`)
 
 ---
 
@@ -60,14 +60,20 @@ go run -tags desktop,dev .
 
 ## Building
 
+Build the React frontend first, then compile the Windows executable:
+
 ```powershell
+cd frontend
+pnpm install
+pnpm build
+cd ..
 go build -tags desktop,production -ldflags "-H windowsgui" -o verno-download-manager.exe .
 ```
 
-If you edit Tailwind classes in `frontend/index.html` or `frontend/src/app.js`, rebuild the CSS bundle first:
+To build the Windows installer (`VernoDownloadManagerSetup.exe`) with [Inno Setup](https://jrsoftware.org/isinfo.php):
 
 ```powershell
-pnpm dlx @tailwindcss/cli -i frontend/src/input.css -o frontend/src/tailwind.css --minify
+iscc installer/verno.iss
 ```
 
 ---
@@ -88,7 +94,8 @@ verno-download-manager/
 ├── rsrc_windows_amd64.syso     # Windows resource file (embeds app/titlebar icon)
 ├── assets/                     # Source PNG and multi-size ICO app icons
 ├── extension/                  # Chrome/Edge/Brave Manifest V3 extension + icons
-├── frontend/                   # Embedded Tailwind CSS + Vanilla JS UI
+├── frontend/                   # Vite + React + Tailwind CSS UI
+├── installer/                  # Inno Setup script (verno.iss)
 └── internal/
     ├── app/                    # Wails controller, tray menu, Windows startup & focus helpers
     ├── bridge/                 # Browser-extension integration handler
