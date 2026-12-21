@@ -58,9 +58,16 @@ func (a *App) Startup(ctx context.Context) {
 		log.Printf("verno: failed to load state from %s: %v", statePath, err)
 	}
 
+	initNotifier(a)
+
 	a.manager = downloader.NewManager(a.store, func(eventName string, payload any) {
 		if a.ctx != nil {
 			runtime.EventsEmit(a.ctx, eventName, payload)
+		}
+		if eventName == "download:updated" {
+			if item, ok := payload.(model.DownloadItem); ok && item.Status == model.StatusCompleted {
+				go notifyDownloadCompleted(a, item)
+			}
 		}
 	})
 
