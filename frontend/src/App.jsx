@@ -15,6 +15,24 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [config, setConfig] = useState(null);
 
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem("verno-theme");
+      return saved === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      window.localStorage.setItem("verno-theme", theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
   const [newDialog, setNewDialog] = useState({ open: false, payload: null });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -141,13 +159,15 @@ export default function App() {
   );
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-[#111214] text-[#F3F4F6] flex flex-col">
+    <div className="h-screen w-screen overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)] flex flex-col">
       <Toolbar
         search={search}
         onSearchChange={setSearch}
         onAddClick={() => setNewDialog({ open: true, payload: {} })}
         onPauseAll={() => getApp()?.PauseAll()}
         onOpenSettings={handleOpenSettings}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
       />
 
       <div className="flex-1 flex min-h-0">
@@ -164,19 +184,22 @@ export default function App() {
         />
       </div>
 
-      <footer className="h-7 shrink-0 px-3 bg-[#18191C] border-t border-[#26292E] flex items-center justify-between text-[11px] text-[#9CA3AF] tabular-nums">
+      <footer className="h-7 shrink-0 px-3 bg-[var(--bg-mist)] border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] text-[var(--text-muted)] tabular-nums">
         <div className="flex items-center gap-3">
           <span>
             {counts.downloading > 0
               ? `${counts.all} transfers (${counts.downloading} active)`
               : `${counts.all} transfers`}
           </span>
-          <span className="text-[#374151]">|</span>
-          <span>Browser integration ready</span>
+          <span className="text-[var(--border-strong)]">|</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-aqua)]" aria-hidden="true" />
+            <span>Browser integration ready</span>
+          </span>
         </div>
         <div>
           <span>Total rate: </span>
-          <span className="text-[#E5E7EB] font-medium">{formatSpeed(totalSpeed)}</span>
+          <span className="text-[var(--text-primary)] font-medium">{formatSpeed(totalSpeed)}</span>
         </div>
       </footer>
 

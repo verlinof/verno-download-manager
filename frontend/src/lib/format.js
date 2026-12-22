@@ -38,16 +38,40 @@ export function formatETA(item) {
 export function statusMeta(status) {
   switch (status) {
     case "downloading":
-      return { label: "Downloading", textClass: "text-[#60A5FA]", barClass: "bg-[#3B82F6]" };
+      return {
+        label: "Downloading",
+        textClass: "text-[var(--status-downloading-text)]",
+        barClass: "bg-[var(--status-downloading-bar)]",
+      };
     case "queued":
-      return { label: "Queued", textClass: "text-[#9CA3AF]", barClass: "bg-[#6B7280]" };
+      return {
+        label: "Queued",
+        textClass: "text-[var(--status-queued-text)]",
+        barClass: "bg-[var(--status-queued-bar)]",
+      };
     case "paused":
-      return { label: "Paused", textClass: "text-amber-400", barClass: "bg-amber-400" };
+      return {
+        label: "Paused",
+        textClass: "text-[var(--status-paused-text)]",
+        barClass: "bg-[var(--status-paused-bar)]",
+      };
     case "completed":
-      return { label: "Completed", textClass: "text-emerald-400", barClass: "bg-emerald-500" };
+      return {
+        label: "Completed",
+        textClass: "text-[var(--status-completed-text)]",
+        barClass: "bg-[var(--status-completed-bar)]",
+      };
     case "error":
-      return { label: "Failed", textClass: "text-red-400", barClass: "bg-red-500" };
+      return {
+        label: "Failed",
+        textClass: "text-[var(--status-error-text)]",
+        barClass: "bg-[var(--status-error-bar)]",
+      };
     default:
-      return { label: status || "Unknown", textClass: "text-[#9CA3AF]", barClass: "bg-[#6B7280]" };
+      return {
+        label: status || "Unknown",
+        textClass: "text-[var(--status-queued-text)]",
+        barClass: "bg-[var(--status-queued-bar)]",
+      };
   }
 }

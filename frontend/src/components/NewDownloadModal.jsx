@@ -131,9 +131,10 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
     <div
       className={
         isCompact
-          ? "fixed inset-0 z-50 bg-[#18191C] flex"
-          : "fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4"
+          ? "fixed inset-0 z-50 bg-[var(--bg-base)] flex"
+          : "fixed inset-0 z-50 flex items-center justify-center p-4"
       }
+      style={isCompact ? undefined : { background: "var(--modal-backdrop)" }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-dl-title"
@@ -141,20 +142,20 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
       <div
         className={
           isCompact
-            ? "w-full h-full bg-[#18191C] flex flex-col overflow-y-auto"
-            : "w-full max-w-lg rounded-md bg-[#18191C] border border-[#2E3239] overflow-hidden shadow-2xl"
+            ? "w-full h-full bg-[var(--bg-base)] flex flex-col overflow-y-auto"
+            : "w-full max-w-lg rounded-md bg-[var(--bg-base)] border border-[var(--border-hairline)] overflow-hidden shadow-2xl"
         }
       >
         {!isCompact && (
-          <div className="px-4 py-2.5 border-b border-[#26292E] flex items-center justify-between bg-[#141518]">
-            <h2 id="new-dl-title" className="text-[13px] font-semibold text-[#F3F4F6]">
+          <div className="px-4 py-2.5 border-b border-[var(--border-hairline)] flex items-center justify-between bg-[var(--bg-mist)]">
+            <h2 id="new-dl-title" className="text-[13px] font-semibold text-[var(--text-primary)]">
               New download
             </h2>
             <button
               type="button"
               onClick={() => onClose(false)}
               aria-label="Close"
-              className="cursor-pointer p-1 rounded text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#22252A] transition-colors duration-150"
+              className="cursor-pointer p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors duration-150"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M18 6 6 18M6 6l12 12" />
@@ -172,7 +173,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
         >
           <div className="space-y-3">
             <div>
-              <label htmlFor="nd-url" className="block text-xs font-medium text-[#D1D5DB] mb-1">
+              <label htmlFor="nd-url" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 URL
               </label>
               <input
@@ -184,19 +185,19 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://example.com/archive.zip"
                 autoComplete="off"
-                className="w-full px-2.5 py-1.5 text-xs rounded bg-[#111214] border border-[#2E3239] text-[#F3F4F6] placeholder-[#6B7280] focus:outline-none focus:border-[#3B82F6]"
+                className="w-full px-2.5 py-1.5 text-xs rounded bg-[var(--bg-base)] border border-[var(--border-hairline)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-sky)]"
               />
             </div>
 
-            <div className="flex items-center gap-3 text-[11px] text-[#9CA3AF] bg-[#141518] border border-[#23262B] rounded px-2.5 py-1.5 tabular-nums">
+            <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)] bg-[var(--bg-sand)] border border-[var(--border-hairline)] rounded px-2.5 py-1.5 tabular-nums">
               <span>{sizeText}</span>
-              <span className="text-[#374151]">|</span>
+              <span className="text-[var(--border-strong)]">|</span>
               <span>{resumeText}</span>
-              {probeStatus && <span className="ml-auto text-[#60A5FA]">{probeStatus}</span>}
+              {probeStatus && <span className="ml-auto text-[var(--accent-sky)] font-medium">{probeStatus}</span>}
             </div>
 
             <div>
-              <label htmlFor="nd-filename" className="block text-xs font-medium text-[#D1D5DB] mb-1">
+              <label htmlFor="nd-filename" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 File name
               </label>
               <input
@@ -210,12 +211,12 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
                 }}
                 placeholder="Auto-detected from URL"
                 autoComplete="off"
-                className="w-full px-2.5 py-1.5 text-xs rounded bg-[#111214] border border-[#2E3239] text-[#F3F4F6] placeholder-[#6B7280] focus:outline-none focus:border-[#3B82F6]"
+                className="w-full px-2.5 py-1.5 text-xs rounded bg-[var(--bg-base)] border border-[var(--border-hairline)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-sky)]"
               />
             </div>
 
             <div>
-              <label htmlFor="nd-savedir" className="block text-xs font-medium text-[#D1D5DB] mb-1">
+              <label htmlFor="nd-savedir" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 Save to
               </label>
               <div className="flex gap-2">
@@ -225,12 +226,12 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
                   value={saveDir}
                   onChange={(e) => setSaveDir(e.target.value)}
                   placeholder="Default downloads folder"
-                  className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded bg-[#111214] border border-[#2E3239] text-[#F3F4F6] placeholder-[#6B7280] focus:outline-none focus:border-[#3B82F6]"
+                  className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded bg-[var(--bg-base)] border border-[var(--border-hairline)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-sky)]"
                 />
                 <button
                   type="button"
                   onClick={handleBrowse}
-                  className="cursor-pointer px-3 py-1.5 rounded bg-[#22252A] hover:bg-[#2B2F36] border border-[#2F333A] text-xs font-medium text-[#E5E7EB] transition-colors duration-150"
+                  className="cursor-pointer px-3 py-1.5 rounded bg-[var(--bg-mist)] hover:bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150"
                 >
                   Browse...
                 </button>
@@ -238,18 +239,18 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
             </div>
 
             {error && (
-              <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded px-2.5 py-1.5">
+              <p className="text-xs text-[var(--status-error-text)] bg-red-500/10 border border-red-500/30 rounded px-2.5 py-1.5">
                 {error}
               </p>
             )}
           </div>
 
-          <div className="pt-3 border-t border-[#26292E] flex items-center gap-2">
+          <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center gap-2">
             {fromBrowser && (
               <button
                 type="button"
                 onClick={() => onUseBrowser(url.trim())}
-                className="cursor-pointer px-2.5 py-1.5 rounded bg-transparent hover:bg-[#22252A] border border-[#2F333A] text-xs font-medium text-[#D1D5DB] transition-colors duration-150"
+                className="cursor-pointer px-2.5 py-1.5 rounded bg-transparent hover:bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150"
               >
                 Use browser
               </button>
@@ -258,20 +259,20 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
             <button
               type="button"
               onClick={() => onClose(false)}
-              className="cursor-pointer px-3 py-1.5 rounded hover:bg-[#22252A] text-xs font-medium text-[#9CA3AF] hover:text-[#F3F4F6] transition-colors duration-150"
+              className="cursor-pointer px-3 py-1.5 rounded hover:bg-[var(--bg-elevated)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors duration-150"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={() => handleSubmit(false)}
-              className="cursor-pointer px-3 py-1.5 rounded bg-[#22252A] hover:bg-[#2B2F36] border border-[#2F333A] text-xs font-medium text-[#E5E7EB] transition-colors duration-150"
+              className="cursor-pointer px-3 py-1.5 rounded bg-[var(--bg-mist)] hover:bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150"
             >
               Download later
             </button>
             <button
               type="submit"
-              className="cursor-pointer px-3.5 py-1.5 rounded bg-[#3B82F6] hover:bg-[#2563EB] text-white font-medium text-xs transition-colors duration-150"
+              className="cursor-pointer px-3.5 py-1.5 rounded bg-[var(--accent-sky)] hover:bg-[var(--accent-sky-hover)] text-white font-medium text-xs transition-colors duration-150"
             >
               Start download
             </button>

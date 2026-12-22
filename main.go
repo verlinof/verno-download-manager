@@ -46,7 +46,7 @@ func main() {
 		MinHeight:        500,
 		StartHidden:      startMinimized,
 		AssetServer:      &assetserver.Options{Assets: assets},
-		BackgroundColour: &options.RGBA{R: 17, G: 18, B: 20, A: 255},
+		BackgroundColour: &options.RGBA{R: 255, G: 255, B: 255, A: 255},
 		OnStartup:        application.Startup,
 		OnShutdown: func(ctx context.Context) {
 			application.Shutdown(ctx)

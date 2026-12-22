@@ -1,11 +1,82 @@
 @import "tailwindcss";
 
+:root,
+[data-theme="light"] {
+  --bg-base: #ffffff;
+  --bg-mist: #f0f9fc;
+  --bg-elevated: #e3f2f8;
+  --bg-sand: #fdf6e7;
+  --border-hairline: #dce8ec;
+  --border-strong: #c4dbe3;
+  --text-primary: #0b2d3e;
+  --text-secondary: #2d4e5d;
+  --text-muted: #526a76;
+  --accent-sky: #0284c7;
+  --accent-sky-hover: #0369a1;
+  --accent-aqua: #0d9488;
+  --accent-soft: #e0f2fe;
+  --accent-soft-text: #0369a1;
+  --scrollbar-thumb: #c4dbe3;
+  --scrollbar-thumb-hover: #9bc0cd;
+  --modal-backdrop: rgba(11, 45, 62, 0.35);
+
+  --status-downloading-text: #0284c7;
+  --status-downloading-bar: #0d9488;
+  --status-queued-text: #526a76;
+  --status-queued-bar: #94a3b8;
+  --status-paused-text: #b45309;
+  --status-paused-bar: #d97706;
+  --status-completed-text: #0d9488;
+  --status-completed-bar: #0d9488;
+  --status-error-text: #dc2626;
+  --status-error-bar: #ef4444;
+
+  --toolbar-bg: linear-gradient(90deg, #f0f9fc 0%, #f5fbfe 60%, #e0f4ff 100%);
+  --empty-bg: linear-gradient(180deg, #ffffff 0%, #f0f9fc 55%, #d8f1ff 78%, #fdf6e7 100%);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg-base: #111214;
+  --bg-mist: #18191c;
+  --bg-elevated: #22252a;
+  --bg-sand: #141518;
+  --border-hairline: #26292e;
+  --border-strong: #2f333a;
+  --text-primary: #f3f4f6;
+  --text-secondary: #d1d5db;
+  --text-muted: #9ca3af;
+  --accent-sky: #3b82f6;
+  --accent-sky-hover: #2563eb;
+  --accent-aqua: #14b8a6;
+  --accent-soft: #22252a;
+  --accent-soft-text: #f3f4f6;
+  --scrollbar-thumb: #2e3239;
+  --scrollbar-thumb-hover: #3f444e;
+  --modal-backdrop: rgba(0, 0, 0, 0.65);
+
+  --status-downloading-text: #60a5fa;
+  --status-downloading-bar: #3b82f6;
+  --status-queued-text: #9ca3af;
+  --status-queued-bar: #6b7280;
+  --status-paused-text: #fbbf24;
+  --status-paused-bar: #fbbf24;
+  --status-completed-text: #34d399;
+  --status-completed-bar: #10b981;
+  --status-error-text: #f87171;
+  --status-error-bar: #ef4444;
+
+  --toolbar-bg: #18191c;
+  --empty-bg: #111214;
+  color-scheme: dark;
+}
+
 @layer base {
   html,
   body {
     font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #111214;
-    color: #f3f4f6;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -17,11 +88,11 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #2e3239;
+    background: var(--scrollbar-thumb);
     border-radius: 3px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3f444e;
+    background: var(--scrollbar-thumb-hover);
   }
 }
 
