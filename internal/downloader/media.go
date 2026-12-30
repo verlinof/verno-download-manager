@@ -67,9 +67,17 @@ type ytdlpFormat struct {
 
 // ProbeMedia inspects a media page URL using yt-dlp and returns curated format presets.
 func ProbeMedia(ctx context.Context, rawURL string, headers model.RequestHeaders) (model.ProbeResult, error) {
-	ytdlpPath, err := EnsureYTDLP(ctx, nil)
+	return ProbeMediaWithStatus(ctx, rawURL, headers, nil)
+}
+
+// ProbeMediaWithStatus inspects a media page URL using yt-dlp, reporting setup status via onStatus.
+func ProbeMediaWithStatus(ctx context.Context, rawURL string, headers model.RequestHeaders, onStatus func(string)) (model.ProbeResult, error) {
+	ytdlpPath, err := EnsureYTDLP(ctx, onStatus)
 	if err != nil {
 		return model.ProbeResult{}, err
+	}
+	if onStatus != nil {
+		onStatus("Checking video (yt-dlp)...")
 	}
 
 	args := []string{
@@ -87,6 +95,7 @@ func ProbeMedia(ctx context.Context, rawURL string, headers model.RequestHeaders
 
 	cmd := exec.CommandContext(ctx, ytdlpPath, args...)
 	hideConsoleWindow(cmd)
+	configureKillProcessTree(cmd)
 
 	out, err := cmd.Output()
 	if err != nil {
@@ -341,6 +350,7 @@ func runMediaDownload(ctx context.Context, item model.DownloadItem, onProgress f
 
 	cmd := exec.CommandContext(ctx, tools.YTDLPPath, args...)
 	hideConsoleWindow(cmd)
+	configureKillProcessTree(cmd)
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

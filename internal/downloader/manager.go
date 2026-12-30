@@ -384,6 +384,7 @@ func (m *Manager) Delete(id string, deleteFile bool) error {
 			if err := os.Remove(item.FilePath + ".part"); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
+			_ = os.Remove(item.FilePath + ".ytdl")
 		}
 	}
 

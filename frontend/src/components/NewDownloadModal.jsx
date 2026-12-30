@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatBytes } from "../lib/format";
-import { getApp } from "../lib/wails";
+import { getApp, getRuntime } from "../lib/wails";
 
 export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdded, onUseBrowser }) {
   const [url, setUrl] = useState("");
@@ -22,6 +22,23 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
   const req = payload?.request || {};
   const isCompact = Boolean(payload?.compact);
   const fromBrowser = Boolean(req.fromBrowser);
+  const isChecking =
+    probeStatus.startsWith("Checking") || probeStatus.startsWith("First-time setup");
+
+  useEffect(() => {
+    if (!open) return;
+    const rt = getRuntime();
+    if (!rt?.EventsOn) return;
+    const off = rt.EventsOn("media:tool-status", (msg) => {
+      if (typeof msg === "string" && msg) {
+        setProbeStatus(msg);
+      }
+    });
+    return () => {
+      if (typeof off === "function") off();
+      else if (rt.EventsOff) rt.EventsOff("media:tool-status");
+    };
+  }, [open]);
 
   function applyProbe(probe) {
     if (!probe) return;
@@ -128,6 +145,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
   if (!open) return null;
 
   async function handleSubmit(autoStart) {
+    if (isChecking) return;
     const app = getApp();
     if (!app) return;
     const trimmedUrl = url.trim();
@@ -324,16 +342,22 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
             </button>
             <button
               type="button"
+              disabled={isChecking}
               onClick={() => handleSubmit(false)}
-              className="cursor-pointer px-3 py-1.5 rounded bg-[var(--bg-mist)] hover:bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150"
+              className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed px-3 py-1.5 rounded bg-[var(--bg-mist)] hover:bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150"
             >
               Download later
             </button>
             <button
               type="submit"
-              className="cursor-pointer px-3.5 py-1.5 rounded bg-[var(--accent-sky)] hover:bg-[var(--accent-sky-hover)] text-white font-medium text-xs transition-colors duration-150"
+              disabled={isChecking}
+              className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed px-3.5 py-1.5 rounded bg-[var(--accent-sky)] hover:bg-[var(--accent-sky-hover)] text-white font-medium text-xs transition-colors duration-150"
             >
-              Start download
+              {isChecking
+                ? probeStatus.startsWith("First-time setup")
+                  ? "Preparing yt-dlp..."
+                  : "Checking..."
+                : "Start download"}
             </button>
           </div>
         </form>

@@ -165,6 +165,13 @@ func (a *App) ProbeURL(rawURL string, headers model.RequestHeaders) (model.Probe
 	}
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
+	if downloader.IsMediaURL(rawURL) {
+		return downloader.ProbeMediaWithStatus(ctx, rawURL, headers, func(msg string) {
+			if a.ctx != nil {
+				runtime.EventsEmit(a.ctx, "media:tool-status", msg)
+			}
+		})
+	}
 	return downloader.Probe(ctx, rawURL, headers)
 }
 

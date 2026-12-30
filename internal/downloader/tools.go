@@ -93,7 +93,7 @@ func EnsureYTDLP(ctx context.Context, onStatus func(string)) (string, error) {
 	}
 
 	if onStatus != nil {
-		onStatus("Downloading yt-dlp...")
+		onStatus("First-time setup: downloading yt-dlp...")
 	}
 	src := ytdlpUnixURL
 	if runtime.GOOS == "windows" {
@@ -127,7 +127,7 @@ func EnsureMediaTools(ctx context.Context, onStatus func(string)) (MediaTools, e
 
 	if tools.YTDLPPath == "" {
 		if onStatus != nil {
-			onStatus("Downloading yt-dlp...")
+			onStatus("First-time setup: downloading yt-dlp...")
 		}
 		src := ytdlpUnixURL
 		if runtime.GOOS == "windows" {
@@ -142,7 +142,7 @@ func EnsureMediaTools(ctx context.Context, onStatus func(string)) (MediaTools, e
 
 	if tools.FFmpegPath == "" && runtime.GOOS == "windows" {
 		if onStatus != nil {
-			onStatus("Downloading ffmpeg...")
+			onStatus("First-time setup: downloading ffmpeg...")
 		}
 		if err := downloadAndExtractFFmpegWin(ctx, binDir); err != nil {
 			// Non-fatal fallback: yt-dlp can still download progressive MP4 streams without ffmpeg,
