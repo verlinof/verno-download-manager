@@ -1,3 +1,15 @@
+import type { ThemeMode } from "../types";
+
+export interface ToolbarProps {
+  search: string;
+  onSearchChange: (value: string) => void;
+  onAddClick: () => void;
+  onPauseAll: () => void;
+  onOpenSettings: () => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+}
+
 export function Toolbar({
   search,
   onSearchChange,
@@ -6,7 +18,7 @@ export function Toolbar({
   onOpenSettings,
   theme,
   onToggleTheme,
-}) {
+}: ToolbarProps) {
   const isDark = theme === "dark";
 
   return (

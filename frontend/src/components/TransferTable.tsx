@@ -1,5 +1,16 @@
 import { FileIcon } from "./FileIcon";
 import { formatBytes, formatETA, formatSpeed, statusMeta } from "../lib/format";
+import type { DownloadItem } from "../types";
+
+export interface TransferTableProps {
+  items: DownloadItem[];
+  onSelect: (item: DownloadItem) => void;
+  onPause: (id: string) => void;
+  onResume: (id: string) => void;
+  onOpenFolder: (path: string) => void;
+  onDelete: (item: DownloadItem) => void;
+  onAddClick: () => void;
+}
 
 export function TransferTable({
   items,
@@ -9,7 +20,7 @@ export function TransferTable({
   onOpenFolder,
   onDelete,
   onAddClick,
-}) {
+}: TransferTableProps) {
   return (
     <main className="flex-1 flex flex-col min-w-0 bg-[var(--bg-base)]">
       <div className="grid grid-cols-[minmax(0,1fr)_88px_145px_78px_56px_84px] gap-3 px-4 py-2 border-b border-[var(--border-hairline)] bg-[var(--bg-mist)]/70 text-[11px] font-medium text-[var(--text-muted)] shrink-0">

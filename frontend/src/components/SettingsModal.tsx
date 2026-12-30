@@ -1,7 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { getApp } from "../lib/wails";
+import type { AppConfig } from "../types";
 
-export function SettingsModal({ open, config, onClose, onSaved }) {
+export interface SettingsModalProps {
+  open: boolean;
+  config: AppConfig | null;
+  onClose: () => void;
+  onSaved: (config: AppConfig) => void;
+}
+
+export function SettingsModal({ open, config, onClose, onSaved }: SettingsModalProps) {
   const [saveDir, setSaveDir] = useState("");
   const [maxConcurrent, setMaxConcurrent] = useState(3);
   const [connections, setConnections] = useState(8);
@@ -28,14 +36,21 @@ export function SettingsModal({ open, config, onClose, onSaved }) {
     if (dir) setSaveDir(dir);
   }
 
-  async function handleSubmit(e) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const app = getApp();
     if (!app) return;
     setError("");
     try {
-      const updated = {
-        ...(config || {}),
+      const updated: AppConfig = {
+        ...(config ?? {
+          defaultSaveDir: "",
+          maxConcurrent: 3,
+          connectionsPerFile: 8,
+          bridgePort: 19876,
+          minimizeToTray: true,
+          runOnStartup: false,
+        }),
         defaultSaveDir: saveDir.trim(),
         maxConcurrent: Number(maxConcurrent) || 3,
         connectionsPerFile: Number(connections) || 8,
@@ -74,7 +89,7 @@ export function SettingsModal({ open, config, onClose, onSaved }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 space-y-3">
+        <form onSubmit={(e) => void handleSubmit(e)} className="p-4 space-y-3">
           <div>
             <label htmlFor="cfg-savedir" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Default save folder</label>
             <div className="flex gap-2">
@@ -88,7 +103,7 @@ export function SettingsModal({ open, config, onClose, onSaved }) {
               />
               <button
                 type="button"
-                onClick={handleBrowse}
+                onClick={() => void handleBrowse()}
                 className="cursor-pointer px-3 py-1.5 rounded bg-[var(--bg-mist)] hover:bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150"
               >
                 Browse...
@@ -106,7 +121,7 @@ export function SettingsModal({ open, config, onClose, onSaved }) {
                 max="10"
                 required
                 value={maxConcurrent}
-                onChange={(e) => setMaxConcurrent(e.target.value)}
+                onChange={(e) => setMaxConcurrent(Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 text-xs rounded bg-[var(--bg-base)] border border-[var(--border-hairline)] text-[var(--text-primary)] tabular-nums focus:outline-none focus:border-[var(--accent-sky)]"
               />
             </div>
@@ -119,7 +134,7 @@ export function SettingsModal({ open, config, onClose, onSaved }) {
                 max="16"
                 required
                 value={connections}
-                onChange={(e) => setConnections(e.target.value)}
+                onChange={(e) => setConnections(Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 text-xs rounded bg-[var(--bg-base)] border border-[var(--border-hairline)] text-[var(--text-primary)] tabular-nums focus:outline-none focus:border-[var(--accent-sky)]"
               />
             </div>

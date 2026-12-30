@@ -1,8 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import { formatBytes } from "../lib/format";
 import { getApp, getRuntime } from "../lib/wails";
+import type {
+  BridgeNewDownloadPayload,
+  DownloadItem,
+  MediaFormat,
+  ProbeResult,
+  RequestHeaders,
+} from "../types";
 
-export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdded, onUseBrowser }) {
+export interface NewDownloadModalProps {
+  open: boolean;
+  payload: BridgeNewDownloadPayload | null;
+  defaultSaveDir?: string;
+  onClose: (showMain: boolean) => void;
+  onAdded: (item: DownloadItem) => void;
+  onUseBrowser: (rawURL: string) => void;
+}
+
+export function NewDownloadModal({
+  open,
+  payload,
+  defaultSaveDir,
+  onClose,
+  onAdded,
+  onUseBrowser,
+}: NewDownloadModalProps) {
   const [url, setUrl] = useState("");
   const [filename, setFilename] = useState("");
   const [saveDir, setSaveDir] = useState("");
@@ -10,16 +33,16 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
   const [resumeText, setResumeText] = useState("Resume support: Unknown");
   const [probeStatus, setProbeStatus] = useState("");
   const [isMedia, setIsMedia] = useState(false);
-  const [formats, setFormats] = useState([]);
+  const [formats, setFormats] = useState<MediaFormat[]>([]);
   const [selectedFormatId, setSelectedFormatId] = useState("");
   const [error, setError] = useState("");
 
   const editedFilenameRef = useRef(false);
   const probeSeqRef = useRef(0);
-  const urlInputRef = useRef(null);
-  const filenameInputRef = useRef(null);
+  const urlInputRef = useRef<HTMLInputElement | null>(null);
+  const filenameInputRef = useRef<HTMLInputElement | null>(null);
 
-  const req = payload?.request || {};
+  const req = payload?.request ?? {};
   const isCompact = Boolean(payload?.compact);
   const fromBrowser = Boolean(req.fromBrowser);
   const isChecking =
@@ -29,7 +52,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
     if (!open) return;
     const rt = getRuntime();
     if (!rt?.EventsOn) return;
-    const off = rt.EventsOn("media:tool-status", (msg) => {
+    const off = rt.EventsOn<string>("media:tool-status", (msg) => {
       if (typeof msg === "string" && msg) {
         setProbeStatus(msg);
       }
@@ -40,7 +63,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
     };
   }, [open]);
 
-  function applyProbe(probe) {
+  function applyProbe(probe: ProbeResult | null | undefined) {
     if (!probe) return;
     if (probe.filename && !editedFilenameRef.current) {
       setFilename(probe.filename);
@@ -52,7 +75,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
       setFormats(probe.formats);
       const first = probe.formats[0];
       setSelectedFormatId(first.id);
-      setSizeText(first.size > 0 ? `Est. size: ${formatBytes(first.size)}` : "Est. size: Unknown");
+      setSizeText(first.size && first.size > 0 ? `Est. size: ${formatBytes(first.size)}` : "Est. size: Unknown");
       setResumeText(probe.extractor ? `Source: ${probe.extractor}` : "Source: Media");
     } else {
       setIsMedia(false);
@@ -61,11 +84,11 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
     }
   }
 
-  function handleFormatChange(nextFormatId) {
+  function handleFormatChange(nextFormatId: string) {
     setSelectedFormatId(nextFormatId);
     const fmt = formats.find((f) => f.id === nextFormatId);
     if (!fmt) return;
-    setSizeText(fmt.size > 0 ? `Est. size: ${formatBytes(fmt.size)}` : "Est. size: Unknown");
+    setSizeText(fmt.size && fmt.size > 0 ? `Est. size: ${formatBytes(fmt.size)}` : "Est. size: Unknown");
     if (filename && fmt.ext) {
       setFilename((prev) => {
         const dot = prev.lastIndexOf(".");
@@ -75,7 +98,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
     }
   }
 
-  async function runProbe(rawURL, headers) {
+  async function runProbe(rawURL: string, headers: RequestHeaders) {
     const app = getApp();
     if (!app || !rawURL || !/^https?:\/\/.+/i.test(rawURL.trim())) return;
     const seq = ++probeSeqRef.current;
@@ -116,7 +139,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
     if (probe && (probe.filename || probe.totalSize > 0 || probe.acceptRanges)) {
       applyProbe(probe);
     } else if (initUrl) {
-      runProbe(initUrl, {
+      void runProbe(initUrl, {
         referer: req.referer || "",
         cookie: req.cookie || "",
         userAgent: req.userAgent || "",
@@ -133,7 +156,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
   useEffect(() => {
     if (!open || !url || fromBrowser) return;
     const timer = setTimeout(() => {
-      runProbe(url, {
+      void runProbe(url, {
         referer: req.referer || "",
         cookie: req.cookie || "",
         userAgent: req.userAgent || "",
@@ -144,7 +167,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
 
   if (!open) return null;
 
-  async function handleSubmit(autoStart) {
+  async function handleSubmit(autoStart: boolean) {
     if (isChecking) return;
     const app = getApp();
     if (!app) return;
@@ -155,7 +178,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
     }
 
     setError("");
-    const chosenFmt = isMedia ? formats.find((f) => f.id === selectedFormatId) : null;
+    const chosenFmt = isMedia ? formats.find((f) => f.id === selectedFormatId) : undefined;
     try {
       const item = await app.AddDownload({
         url: trimmedUrl,
@@ -224,7 +247,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            handleSubmit(true);
+            void handleSubmit(true);
           }}
           className={isCompact ? "p-4 space-y-3 flex-1 flex flex-col justify-between" : "p-4 space-y-3"}
         >
@@ -266,7 +289,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
                 >
                   {formats.map((fmt) => (
                     <option key={fmt.id} value={fmt.id}>
-                      {fmt.label}{fmt.size > 0 ? ` (~${formatBytes(fmt.size)})` : ""}
+                      {fmt.label}{fmt.size && fmt.size > 0 ? ` (~${formatBytes(fmt.size)})` : ""}
                     </option>
                   ))}
                 </select>
@@ -307,7 +330,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
                 />
                 <button
                   type="button"
-                  onClick={handleBrowse}
+                  onClick={() => void handleBrowse()}
                   className="cursor-pointer px-3 py-1.5 rounded bg-[var(--bg-mist)] hover:bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150"
                 >
                   Browse...
@@ -343,7 +366,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
             <button
               type="button"
               disabled={isChecking}
-              onClick={() => handleSubmit(false)}
+              onClick={() => void handleSubmit(false)}
               className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed px-3 py-1.5 rounded bg-[var(--bg-mist)] hover:bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150"
             >
               Download later

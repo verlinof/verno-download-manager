@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
+import type { DownloadItem } from "../types";
 
-export function DeleteModal({ item, onCancel, onConfirm }) {
+export interface DeleteModalProps {
+  item: DownloadItem | null;
+  onCancel: () => void;
+  onConfirm: (id: string, deleteFile: boolean) => void;
+}
+
+export function DeleteModal({ item, onCancel, onConfirm }: DeleteModalProps) {
   const [deleteFile, setDeleteFile] = useState(false);
 
   useEffect(() => {

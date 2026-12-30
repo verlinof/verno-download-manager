@@ -1,5 +1,9 @@
-export function FileIcon({ filename }) {
-  const ext = (filename || "").split(".").pop().toLowerCase();
+export interface FileIconProps {
+  filename?: string;
+}
+
+export function FileIcon({ filename }: FileIconProps) {
+  const ext = (filename || "").split(".").pop()?.toLowerCase() ?? "";
 
   if (["zip", "rar", "7z", "tar", "gz"].includes(ext)) {
     return (

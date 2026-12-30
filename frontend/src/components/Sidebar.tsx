@@ -1,11 +1,19 @@
-const FILTERS = [
+import type { FilterKey } from "../types";
+
+const FILTERS: ReadonlyArray<{ id: FilterKey; label: string }> = [
   { id: "all", label: "All transfers" },
   { id: "downloading", label: "Active" },
   { id: "paused", label: "Paused" },
   { id: "completed", label: "Completed" },
 ];
 
-export function Sidebar({ filter, counts, onFilterChange }) {
+export interface SidebarProps {
+  filter: FilterKey;
+  counts: Record<FilterKey, number>;
+  onFilterChange: (filter: FilterKey) => void;
+}
+
+export function Sidebar({ filter, counts, onFilterChange }: SidebarProps) {
   return (
     <aside className="w-44 shrink-0 bg-[var(--bg-mist)] border-r border-[var(--border-hairline)] p-2.5 flex flex-col justify-between">
       <nav aria-label="Download filters" className="space-y-0.5">

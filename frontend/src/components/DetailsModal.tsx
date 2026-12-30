@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { formatBytes, statusMeta } from "../lib/format";
+import type { DownloadItem } from "../types";
 
-export function DetailsModal({ item, onClose, onOpenFolder }) {
+export interface DetailsModalProps {
+  item: DownloadItem | null;
+  onClose: () => void;
+  onOpenFolder: (path: string) => void;
+}
+
+export function DetailsModal({ item, onClose, onOpenFolder }: DetailsModalProps) {
   const [copied, setCopied] = useState(false);
 
   if (!item) return null;
@@ -72,7 +79,7 @@ export function DetailsModal({ item, onClose, onOpenFolder }) {
               <span className="flex-1 text-[var(--text-muted)] break-all select-text">{sourceUrl}</span>
               <button
                 type="button"
-                onClick={handleCopyUrl}
+                onClick={() => void handleCopyUrl()}
                 className="shrink-0 cursor-pointer px-2 py-0.5 rounded bg-[var(--bg-mist)] hover:bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[11px] text-[var(--text-secondary)]"
               >
                 {copied ? "Copied" : "Copy"}

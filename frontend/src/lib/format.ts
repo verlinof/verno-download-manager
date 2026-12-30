@@ -1,4 +1,12 @@
-export function formatBytes(bytes) {
+import type { DownloadItem, DownloadStatus } from "../types";
+
+export interface StatusMeta {
+  label: string;
+  textClass: string;
+  barClass: string;
+}
+
+export function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];
   let i = 0;
@@ -10,12 +18,12 @@ export function formatBytes(bytes) {
   return `${val >= 10 || i === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[i]}`;
 }
 
-export function formatSpeed(bps) {
+export function formatSpeed(bps: number): string {
   if (!bps || bps <= 0) return "0 B/s";
   return `${formatBytes(bps)}/s`;
 }
 
-export function formatETA(item) {
+export function formatETA(item: Pick<DownloadItem, "status" | "speed" | "totalSize" | "downloaded">): string {
   if (
     item.status !== "downloading" ||
     !item.speed ||
@@ -35,7 +43,7 @@ export function formatETA(item) {
   return `${hrs}h ${mins % 60}m`;
 }
 
-export function statusMeta(status) {
+export function statusMeta(status: DownloadStatus | string): StatusMeta {
   switch (status) {
     case "downloading":
       return {

@@ -8,14 +8,26 @@ import { SettingsModal } from "./components/SettingsModal";
 import { DeleteModal } from "./components/DeleteModal";
 import { formatSpeed } from "./lib/format";
 import { getApp, getRuntime } from "./lib/wails";
+import type {
+  AppConfig,
+  BridgeNewDownloadPayload,
+  DownloadItem,
+  FilterKey,
+  ThemeMode,
+} from "./types";
+
+interface NewDialogState {
+  open: boolean;
+  payload: BridgeNewDownloadPayload | null;
+}
 
 export default function App() {
-  const [downloads, setDownloads] = useState([]);
-  const [filter, setFilter] = useState("all");
+  const [downloads, setDownloads] = useState<DownloadItem[]>([]);
+  const [filter, setFilter] = useState<FilterKey>("all");
   const [search, setSearch] = useState("");
-  const [config, setConfig] = useState(null);
+  const [config, setConfig] = useState<AppConfig | null>(null);
 
-  const [theme, setTheme] = useState(() => {
+  const [theme, setTheme] = useState<ThemeMode>(() => {
     try {
       const saved = window.localStorage.getItem("verno-theme");
       return saved === "dark" ? "dark" : "light";
@@ -33,12 +45,12 @@ export default function App() {
     }
   }, [theme]);
 
-  const [newDialog, setNewDialog] = useState({ open: false, payload: null });
+  const [newDialog, setNewDialog] = useState<NewDialogState>({ open: false, payload: null });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [detailsId, setDetailsId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState<DownloadItem | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
 
-  function upsertDownload(updated) {
+  function upsertDownload(updated: DownloadItem) {
     if (!updated?.id) return;
     setDownloads((prev) => {
       const idx = prev.findIndex((d) => d.id === updated.id);
@@ -57,15 +69,18 @@ export default function App() {
 
     if (app) {
       app.GetConfig().then(setConfig).catch(() => {});
-      app.ListDownloads().then((list) => {
-        if (Array.isArray(list)) setDownloads(list);
-      }).catch(() => {});
+      app
+        .ListDownloads()
+        .then((list) => {
+          if (Array.isArray(list)) setDownloads(list);
+        })
+        .catch(() => {});
     }
 
     if (rt) {
-      rt.EventsOn("download:progress", upsertDownload);
-      rt.EventsOn("download:updated", upsertDownload);
-      rt.EventsOn("bridge:new-download", (payload) => {
+      rt.EventsOn<DownloadItem>("download:progress", upsertDownload);
+      rt.EventsOn<DownloadItem>("download:updated", upsertDownload);
+      rt.EventsOn<BridgeNewDownloadPayload>("bridge:new-download", (payload) => {
         setNewDialog({ open: true, payload: payload || {} });
       });
       rt.EventsOn("ui:exit-compact", () => {
@@ -79,9 +94,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    function onKeyDown(e) {
+    function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
-      if (newDialog.open) closeNewDialog(false);
+      if (newDialog.open) void closeNewDialog(false);
       setSettingsOpen(false);
       setDeleteTarget(null);
       setDetailsId(null);
@@ -99,7 +114,7 @@ export default function App() {
     }
   }
 
-  async function handleUseBrowser(rawURL) {
+  async function handleUseBrowser(rawURL: string) {
     await closeNewDialog(false);
     const app = getApp();
     if (app && rawURL) {
@@ -116,7 +131,7 @@ export default function App() {
     setSettingsOpen(true);
   }
 
-  async function handleDeleteConfirm(id, deleteFile) {
+  async function handleDeleteConfirm(id: string, deleteFile: boolean) {
     setDeleteTarget(null);
     const app = getApp();
     if (!app) return;
@@ -125,7 +140,7 @@ export default function App() {
     if (detailsId === id) setDetailsId(null);
   }
 
-  const counts = useMemo(() => {
+  const counts = useMemo<Record<FilterKey, number>>(() => {
     const all = downloads.length;
     const downloading = downloads.filter((d) => d.status === "downloading" || d.status === "queued").length;
     const paused = downloads.filter((d) => d.status === "paused" || d.status === "error").length;
@@ -164,8 +179,8 @@ export default function App() {
         search={search}
         onSearchChange={setSearch}
         onAddClick={() => setNewDialog({ open: true, payload: {} })}
-        onPauseAll={() => getApp()?.PauseAll()}
-        onOpenSettings={handleOpenSettings}
+        onPauseAll={() => void getApp()?.PauseAll()}
+        onOpenSettings={() => void handleOpenSettings()}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
       />
@@ -176,9 +191,9 @@ export default function App() {
         <TransferTable
           items={filteredItems}
           onSelect={(item) => setDetailsId(item.id)}
-          onPause={(id) => getApp()?.Pause(id)}
-          onResume={(id) => getApp()?.StartOrResume(id)}
-          onOpenFolder={(path) => getApp()?.OpenFolder(path)}
+          onPause={(id) => void getApp()?.Pause(id)}
+          onResume={(id) => void getApp()?.StartOrResume(id)}
+          onOpenFolder={(path) => void getApp()?.OpenFolder(path)}
           onDelete={(item) => setDeleteTarget(item)}
           onAddClick={() => setNewDialog({ open: true, payload: {} })}
         />
@@ -207,15 +222,15 @@ export default function App() {
         open={newDialog.open}
         payload={newDialog.payload}
         defaultSaveDir={config?.defaultSaveDir}
-        onClose={closeNewDialog}
+        onClose={(showMain) => void closeNewDialog(showMain)}
         onAdded={upsertDownload}
-        onUseBrowser={handleUseBrowser}
+        onUseBrowser={(rawURL) => void handleUseBrowser(rawURL)}
       />
 
       <DetailsModal
         item={detailsItem}
         onClose={() => setDetailsId(null)}
-        onOpenFolder={(path) => getApp()?.OpenFolder(path)}
+        onOpenFolder={(path) => void getApp()?.OpenFolder(path)}
       />
 
       <SettingsModal
@@ -228,7 +243,7 @@ export default function App() {
       <DeleteModal
         item={deleteTarget}
         onCancel={() => setDeleteTarget(null)}
-        onConfirm={handleDeleteConfirm}
+        onConfirm={(id, deleteFile) => void handleDeleteConfirm(id, deleteFile)}
       />
     </div>
   );
