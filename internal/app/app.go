@@ -24,6 +24,7 @@ type App struct {
 	quitting     atomic.Bool
 	windowHidden atomic.Bool
 	compactMode  atomic.Bool
+	showSeq      atomic.Int64
 }
 
 // New creates a new App instance.
@@ -103,15 +104,18 @@ func (a *App) MarkHidden(hidden bool) {
 // HandleIncoming processes an incoming download request from the bridge or UI.
 func (a *App) HandleIncoming(req model.IncomingDownload) (model.DownloadItem, error) {
 	if req.FromBrowser {
-		probeCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-		defer cancel()
+		var probeRes model.ProbeResult
+		if !downloader.IsMediaURL(req.URL) {
+			probeCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+			defer cancel()
 
-		headers := model.RequestHeaders{
-			Referer:   req.Referer,
-			Cookie:    req.Cookie,
-			UserAgent: req.UserAgent,
+			headers := model.RequestHeaders{
+				Referer:   req.Referer,
+				Cookie:    req.Cookie,
+				UserAgent: req.UserAgent,
+			}
+			probeRes, _ = downloader.Probe(probeCtx, req.URL, headers)
 		}
-		probeRes, _ := downloader.Probe(probeCtx, req.URL, headers)
 
 		useCompact := a.ctx != nil && (a.windowHidden.Load() || runtime.WindowIsMinimised(a.ctx))
 		if useCompact {
@@ -155,7 +159,11 @@ func (a *App) ProbeURL(rawURL string, headers model.RequestHeaders) (model.Probe
 	if parent == nil {
 		parent = context.Background()
 	}
-	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
+	timeout := 15 * time.Second
+	if downloader.IsMediaURL(rawURL) {
+		timeout = 180 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	return downloader.Probe(ctx, rawURL, headers)
 }
@@ -306,14 +314,15 @@ func (a *App) bringToFront() {
 	if a.ctx == nil {
 		return
 	}
+	seq := a.showSeq.Add(1)
 	a.windowHidden.Store(false)
-	runtime.WindowUnminimise(a.ctx)
 	runtime.WindowShow(a.ctx)
+	runtime.WindowUnminimise(a.ctx)
 	runtime.WindowSetAlwaysOnTop(a.ctx, true)
 	forceForegroundWindow("Verno Download Manager")
 	go func() {
 		time.Sleep(250 * time.Millisecond)
-		if a.ctx != nil && !a.quitting.Load() {
+		if a.ctx != nil && !a.quitting.Load() && a.showSeq.Load() == seq {
 			runtime.WindowSetAlwaysOnTop(a.ctx, false)
 		}
 	}()

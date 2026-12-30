@@ -337,3 +337,65 @@ func TestFallbackSingleConnectionWithoutRanges(t *testing.T) {
 		t.Fatalf("streamed file content mismatch (got %d bytes, want %d bytes)", len(got), len(payload))
 	}
 }
+
+func TestMultiChunkDownloadRetriesTransientFailure(t *testing.T) {
+	const fileSize = 512 * 1024
+	payload := makePatternData(fileSize)
+
+	var injected503 atomic.Bool
+	var injectedDrop atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rangeHeader := r.Header.Get("Range")
+		if r.Method == http.MethodGet && rangeHeader != "" {
+			if injected503.CompareAndSwap(false, true) {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			if injectedDrop.CompareAndSwap(false, true) {
+				spec := strings.TrimPrefix(rangeHeader, "bytes=")
+				parts := strings.SplitN(spec, "-", 2)
+				start, err1 := strconv.ParseInt(parts[0], 10, 64)
+				end, err2 := strconv.ParseInt(parts[1], 10, 64)
+				if err1 == nil && err2 == nil && end > start+4096 {
+					partialEnd := start + 4096
+					w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end, fileSize))
+					w.Header().Set("Content-Length", strconv.FormatInt(end-start+1, 10))
+					w.WriteHeader(http.StatusPartialContent)
+					_, _ = w.Write(payload[start : partialEnd+1])
+					return
+				}
+			}
+		}
+		w.Header().Set("Content-Disposition", `attachment; filename="retry.bin"`)
+		http.ServeContent(w, r, "retry.bin", time.Unix(1700000000, 0), bytes.NewReader(payload))
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	store := newMemStore(model.AppConfig{
+		DefaultSaveDir:     dir,
+		MaxConcurrent:      1,
+		ConnectionsPerFile: 4,
+	})
+	mgr := NewManager(store, nil)
+
+	item, err := mgr.Add(model.IncomingDownload{
+		URL:       srv.URL + "/retry.bin",
+		AutoStart: true,
+	})
+	if err != nil {
+		t.Fatalf("Add failed: %v", err)
+	}
+
+	done := waitForStatus(t, mgr, item.ID, model.StatusCompleted, 10*time.Second)
+	got, err := os.ReadFile(done.FilePath)
+	if err != nil {
+		t.Fatalf("read completed file: %v", err)
+	}
+	if sha256.Sum256(got) != sha256.Sum256(payload) {
+		t.Fatalf("downloaded file checksum mismatch after retries")
+	}
+	if !injected503.Load() || !injectedDrop.Load() {
+		t.Fatalf("expected both transient failures to be injected")
+	}
+}

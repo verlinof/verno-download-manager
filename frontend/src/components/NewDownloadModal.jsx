@@ -9,6 +9,9 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
   const [sizeText, setSizeText] = useState("Size: Unknown");
   const [resumeText, setResumeText] = useState("Resume support: Unknown");
   const [probeStatus, setProbeStatus] = useState("");
+  const [isMedia, setIsMedia] = useState(false);
+  const [formats, setFormats] = useState([]);
+  const [selectedFormatId, setSelectedFormatId] = useState("");
   const [error, setError] = useState("");
 
   const editedFilenameRef = useRef(false);
@@ -27,21 +30,50 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
     }
     setSizeText(probe.totalSize > 0 ? `Size: ${formatBytes(probe.totalSize)}` : "Size: Unknown");
     setResumeText(probe.acceptRanges ? "Resume support: Yes" : "Resume support: No");
+    if (probe.isMedia && Array.isArray(probe.formats) && probe.formats.length > 0) {
+      setIsMedia(true);
+      setFormats(probe.formats);
+      const first = probe.formats[0];
+      setSelectedFormatId(first.id);
+      setSizeText(first.size > 0 ? `Est. size: ${formatBytes(first.size)}` : "Est. size: Unknown");
+      setResumeText(probe.extractor ? `Source: ${probe.extractor}` : "Source: Media");
+    } else {
+      setIsMedia(false);
+      setFormats([]);
+      setSelectedFormatId("");
+    }
+  }
+
+  function handleFormatChange(nextFormatId) {
+    setSelectedFormatId(nextFormatId);
+    const fmt = formats.find((f) => f.id === nextFormatId);
+    if (!fmt) return;
+    setSizeText(fmt.size > 0 ? `Est. size: ${formatBytes(fmt.size)}` : "Est. size: Unknown");
+    if (filename && fmt.ext) {
+      setFilename((prev) => {
+        const dot = prev.lastIndexOf(".");
+        const base = dot > 0 ? prev.slice(0, dot) : prev;
+        return `${base}.${fmt.ext}`;
+      });
+    }
   }
 
   async function runProbe(rawURL, headers) {
     const app = getApp();
     if (!app || !rawURL || !/^https?:\/\/.+/i.test(rawURL.trim())) return;
     const seq = ++probeSeqRef.current;
-    setProbeStatus("Checking file...");
+    const looksLikeMedia = /(?:youtube\.com\/(?:watch|shorts|live|embed)|youtu\.be\/|music\.youtube\.com\/watch)/i.test(rawURL);
+    setProbeStatus(looksLikeMedia ? "Checking video (yt-dlp)..." : "Checking file...");
     try {
       const res = await app.ProbeURL(rawURL.trim(), headers);
       if (seq !== probeSeqRef.current) return;
       applyProbe(res);
       setProbeStatus("");
-    } catch {
+    } catch (err) {
       if (seq !== probeSeqRef.current) return;
+      const msg = String(err || "").trim();
       setProbeStatus("Check failed");
+      if (msg) setError(msg);
     }
   }
 
@@ -59,6 +91,9 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
     setSizeText("Size: Unknown");
     setResumeText("Resume support: Unknown");
     setProbeStatus("");
+    setIsMedia(false);
+    setFormats([]);
+    setSelectedFormatId("");
     setError("");
 
     if (probe && (probe.filename || probe.totalSize > 0 || probe.acceptRanges)) {
@@ -102,6 +137,7 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
     }
 
     setError("");
+    const chosenFmt = isMedia ? formats.find((f) => f.id === selectedFormatId) : null;
     try {
       const item = await app.AddDownload({
         url: trimmedUrl,
@@ -112,6 +148,9 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
         userAgent: req.userAgent || "",
         autoStart,
         fromBrowser: false,
+        isMedia,
+        formatId: chosenFmt ? chosenFmt.id : "",
+        formatLabel: chosenFmt ? chosenFmt.label : "",
       });
       onAdded(item);
       onClose(false);
@@ -195,6 +234,26 @@ export function NewDownloadModal({ open, payload, defaultSaveDir, onClose, onAdd
               <span>{resumeText}</span>
               {probeStatus && <span className="ml-auto text-[var(--accent-sky)] font-medium">{probeStatus}</span>}
             </div>
+
+            {isMedia && formats.length > 0 && (
+              <div>
+                <label htmlFor="nd-format" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Quality / Format
+                </label>
+                <select
+                  id="nd-format"
+                  value={selectedFormatId}
+                  onChange={(e) => handleFormatChange(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs rounded bg-[var(--bg-base)] border border-[var(--border-hairline)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-sky)]"
+                >
+                  {formats.map((fmt) => (
+                    <option key={fmt.id} value={fmt.id}>
+                      {fmt.label}{fmt.size > 0 ? ` (~${formatBytes(fmt.size)})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <label htmlFor="nd-filename" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">

@@ -71,9 +71,25 @@ func (m *Manager) Add(req model.IncomingDownload) (model.DownloadItem, error) {
 		UserAgent: req.UserAgent,
 	}
 
-	probe, err := Probe(context.Background(), req.URL, headers)
-	if err != nil {
-		return model.DownloadItem{}, err
+	isMedia := req.IsMedia || IsMediaURL(req.URL)
+	var probe model.ProbeResult
+	if isMedia && req.Filename != "" {
+		probe = model.ProbeResult{
+			URL:          req.URL,
+			FinalURL:     req.URL,
+			Filename:     sys.SanitizeFilename(req.Filename),
+			AcceptRanges: true,
+			IsMedia:      true,
+		}
+	} else {
+		var err error
+		probe, err = Probe(context.Background(), req.URL, headers)
+		if err != nil {
+			return model.DownloadItem{}, err
+		}
+		if probe.IsMedia {
+			isMedia = true
+		}
 	}
 
 	cfg := m.store.GetConfig()
@@ -102,6 +118,9 @@ func (m *Manager) Add(req model.IncomingDownload) (model.DownloadItem, error) {
 	if conns > maxConnections {
 		conns = maxConnections
 	}
+	if isMedia {
+		conns = 1
+	}
 
 	now := time.Now()
 	status := model.StatusPaused
@@ -120,6 +139,9 @@ func (m *Manager) Add(req model.IncomingDownload) (model.DownloadItem, error) {
 		Status:       status,
 		AcceptRanges: probe.AcceptRanges,
 		Connections:  conns,
+		IsMedia:      isMedia,
+		FormatID:     req.FormatID,
+		FormatLabel:  req.FormatLabel,
 		Headers:      headers,
 		CreatedAt:    now,
 		UpdatedAt:    now,
@@ -204,10 +226,18 @@ func (m *Manager) startLocked(item model.DownloadItem) {
 		defer close(act.done)
 		defer cancel()
 
-		finalItem := runDownload(ctx, m.client, initial, func(snap model.DownloadItem) {
-			_ = m.store.UpsertDownload(snap)
-			m.emit("download:progress", cloneDownloadItem(snap))
-		})
+		var finalItem model.DownloadItem
+		if initial.IsMedia {
+			finalItem = runMediaDownload(ctx, initial, func(snap model.DownloadItem) {
+				_ = m.store.UpsertDownload(snap)
+				m.emit("download:progress", cloneDownloadItem(snap))
+			})
+		} else {
+			finalItem = runDownload(ctx, m.client, initial, func(snap model.DownloadItem) {
+				_ = m.store.UpsertDownload(snap)
+				m.emit("download:progress", cloneDownloadItem(snap))
+			})
+		}
 
 		_ = m.store.UpsertDownload(finalItem)
 		m.emit("download:updated", cloneDownloadItem(finalItem))

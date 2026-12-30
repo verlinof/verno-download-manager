@@ -21,7 +21,61 @@ const (
 	maxConnections    = 16
 	progressInterval  = 250 * time.Millisecond
 	copyBufferSize    = 32 * 1024
+	maxChunkRetries   = 5
+	chunkRetryBase    = 400 * time.Millisecond
+	chunkRetryMax     = 8 * time.Second
 )
+
+type httpStatusError struct {
+	statusCode int
+	chunkIndex int
+}
+
+func (e httpStatusError) Error() string {
+	return fmt.Sprintf("unexpected HTTP status %d for chunk %d", e.statusCode, e.chunkIndex)
+}
+
+type diskWriteError struct {
+	err error
+}
+
+func (e diskWriteError) Error() string { return e.err.Error() }
+func (e diskWriteError) Unwrap() error { return e.err }
+
+func isRetryableChunkError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	var diskErr diskWriteError
+	if errors.As(err, &diskErr) {
+		return false
+	}
+	var statusErr httpStatusError
+	if errors.As(err, &statusErr) {
+		switch statusErr.statusCode {
+		case http.StatusTooManyRequests,
+			http.StatusInternalServerError,
+			http.StatusBadGateway,
+			http.StatusServiceUnavailable,
+			http.StatusGatewayTimeout:
+			return true
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func chunkRetryDelay(attempt int) time.Duration {
+	delay := chunkRetryBase << attempt
+	if delay > chunkRetryMax {
+		delay = chunkRetryMax
+	}
+	return delay
+}
 
 func newDownloadHTTPClient() *http.Client {
 	transport := &http.Transport{
@@ -245,6 +299,47 @@ func downloadChunk(
 	chunkCounter *int64,
 	totalCounter *int64,
 ) error {
+	retries := 0
+	for {
+		before := atomic.LoadInt64(chunkCounter)
+		err := downloadChunkOnce(ctx, client, targetURL, headers, f, chunk, chunkCounter, totalCounter)
+		if err == nil {
+			return nil
+		}
+		if ctx.Err() != nil || !isRetryableChunkError(err) {
+			return err
+		}
+
+		// Reset retry budget if this attempt downloaded additional bytes before dropping.
+		if atomic.LoadInt64(chunkCounter) > before {
+			retries = 0
+		}
+		if retries >= maxChunkRetries {
+			return err
+		}
+
+		delay := chunkRetryDelay(retries)
+		retries++
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
+}
+
+func downloadChunkOnce(
+	ctx context.Context,
+	client *http.Client,
+	targetURL string,
+	headers model.RequestHeaders,
+	f *os.File,
+	chunk model.ChunkState,
+	chunkCounter *int64,
+	totalCounter *int64,
+) error {
 	startOffset := chunk.Start + atomic.LoadInt64(chunkCounter)
 	if startOffset > chunk.End {
 		return nil
@@ -264,7 +359,7 @@ func downloadChunk(
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusPartialContent && !(resp.StatusCode == http.StatusOK && startOffset == 0) {
-		return fmt.Errorf("unexpected HTTP status %d for chunk %d", resp.StatusCode, chunk.Index)
+		return httpStatusError{statusCode: resp.StatusCode, chunkIndex: chunk.Index}
 	}
 
 	buf := make([]byte, copyBufferSize)
@@ -284,7 +379,7 @@ func downloadChunk(
 		n, readErr := resp.Body.Read(buf[:toRead])
 		if n > 0 {
 			if _, writeErr := f.WriteAt(buf[:n], writePos); writeErr != nil {
-				return writeErr
+				return diskWriteError{err: writeErr}
 			}
 			writePos += int64(n)
 			remaining -= int64(n)

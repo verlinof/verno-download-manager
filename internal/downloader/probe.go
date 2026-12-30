@@ -25,6 +25,10 @@ func Probe(ctx context.Context, rawURL string, headers model.RequestHeaders) (mo
 		return model.ProbeResult{}, fmt.Errorf("empty URL")
 	}
 
+	if IsMediaURL(rawURL) {
+		return ProbeMedia(ctx, rawURL, headers)
+	}
+
 	client := &http.Client{
 		Timeout: defaultProbeTimeout,
 	}

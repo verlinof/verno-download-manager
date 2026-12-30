@@ -96,7 +96,7 @@ async function sendToVerno(url, filename = "", referer = "", fromBrowser = true)
         autoStart: false,
         fromBrowser: Boolean(fromBrowser)
       })
-    });
+    }, 5000);
     return response.ok;
   } catch {
     return false;
@@ -210,6 +210,21 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
   const referer = info.pageUrl || (tab && tab.url) || "";
   await sendToVerno(targetUrl, "", referer, true);
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!message || message.type !== "VERNO_DOWNLOAD_MEDIA") {
+    return false;
+  }
+  const targetUrl = message.url || (sender && sender.tab && sender.tab.url) || "";
+  if (!targetUrl) {
+    sendResponse({ ok: false });
+    return false;
+  }
+  sendToVerno(targetUrl, "", targetUrl, true)
+    .then((ok) => sendResponse({ ok }))
+    .catch(() => sendResponse({ ok: false }));
+  return true;
 });
 
 chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
